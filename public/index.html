@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Семейный чат</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+  body{background:#0f172a;color:#f1f5f9;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .auth{background:#1e293b;padding:40px 28px;border-radius:28px;width:100%;max-width:380px;box-shadow:0 30px 60px -20px #000}
+  .logo{width:70px;height:70px;border-radius:22px;background:linear-gradient(135deg,#6366f1,#a855f7);display:flex;align-items:center;justify-content:center;color:#fff;font-size:2rem;margin:0 auto 18px}
+  h2{text-align:center;margin-bottom:22px}
+  .auth input{width:100%;padding:13px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:#fff;margin-bottom:10px;font-size:15px}
+  .auth button{width:100%;padding:14px;border-radius:14px;border:none;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;font-weight:600;cursor:pointer;font-size:15px}
+  .switch{text-align:center;margin-top:14px;color:#94a3b8;font-size:14px;cursor:pointer}
+  .err{color:#f87171;text-align:center;font-size:13px;min-height:16px;margin-bottom:6px}
+
+  .app{display:none;width:100%;height:100vh;flex-direction:column;max-width:900px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#1e293b;padding-top:max(12px,env(safe-area-inset-top))}
+  .ava{width:40px;height:40px;border-radius:50%;background:#334155;display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex-shrink:0}
+  .ava img{width:100%;height:100%;object-fit:cover}
+  .who{flex:1;min-width:0}
+  .who b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .who small{color:#94a3b8;font-size:12px}
+  .iconbtn{width:40px;height:40px;border-radius:50%;background:#334155;border:none;color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+  .rooms{display:flex;gap:8px;padding:10px 16px;background:#1e293b;overflow-x:auto;border-top:1px solid #334155}
+  .room{padding:8px 16px;border-radius:20px;background:#334155;color:#cbd5e1;white-space:nowrap;cursor:pointer;font-size:14px;border:none}
+  .room.active{background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff}
+  .room .add{background:#334155}
+
+  .chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:#0f172a}
+  .msg{max-width:75%;padding:10px 14px;border-radius:18px;font-size:15px;word-wrap:break-word;line-height:1.4}
+  .msg .author{font-size:11px;color:#a5b4fc;margin-bottom:2px;font-weight:600}
+  .msg.mine{align-self:flex-end;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;border-bottom-right-radius:6px}
+  .msg.their{align-self:flex-start;background:#1e293b;color:#f1f5f9;border-bottom-left-radius:6px}
+  .msg .time{font-size:10px;opacity:.6;margin-top:3px;text-align:right}
+
+  .inputrow{display:flex;gap:8px;padding:12px 16px;background:#1e293b;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .inputrow input{flex:1;padding:13px 16px;border-radius:22px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:15px;outline:none}
+  .inputrow button{width:48px;height:48px;border-radius:50%;border:none;background:linear-gradient(135deg,#6366f1,#a855f7);color:#fff;font-size:18px;cursor:pointer;flex-shrink:0}
+
+  .modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:100;padding:16px}
+  .modal.open{display:flex}
+  .card{background:#1e293b;padding:26px 22px;border-radius:24px;width:100%;max-width:380px}
+  .card h3{margin-bottom:16px}
+  .card input{width:100%;padding:13px;border-radius:14px;border:1px solid #334155;background:#0f172a;color:#fff;margin-bottom:10px;font-size:15px}
+  .card button{width:100%;padding:13px;border-radius:14px;border:none;background:#6366f1;color:#fff;font-weight:600;cursor:pointer;margin-top:4px}
+  .card .cancel{background:#334155;margin-top:8px}
+  .filelabel{display:block;padding:12px;border-radius:14px;background:#334155;text-align:center;cursor:pointer;margin-bottom:10px;font-size:14px}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+
+<div class="auth" id="authScreen">
+  <div class="logo"><i class="fas fa-heart"></i></div>
+  <h2 id="authTitle">Вход</h2>
+  <div class="err" id="authErr"></div>
+  <input id="u" placeholder="Логин (латиницей)">
+  <input id="n" placeholder="Имя (как звать)" style="display:none">
+  <input id="p" type="password" placeholder="Пароль">
+  <button onclick="submitAuth()" id="authBtn">Войти</button>
+  <div class="switch" onclick="toggleAuth()" id="authSwitch">Нет аккаунта? Зарегистрироваться</div>
+</div>
+
+<div class="app" id="appScreen">
+  <div class="top">
+    <div class="ava" id="meAva">?</div>
+    <div class="who"><b id="meName"></b><small id="meUser"></small></div>
+    <button class="iconbtn" onclick="openProfile()"><i class="fas fa-user-pen"></i></button>
+    <button class="iconbtn" onclick="logout()"><i class="fas fa-right-from-bracket"></i></button>
+  </div>
+
+  <div class="rooms" id="roomsBar"></div>
+  <div class="chat" id="chatBody"></div>
+
+  <div class="inputrow">
+    <input id="msgInput" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')send()">
+    <button onclick="send()"><i class="fas fa-paper-plane"></i></button>
+  </div>
+</div>
+
+<div class="modal" id="profileModal">
+  <div class="card">
+    <h3>Мой профиль</h3>
+    <input id="pName" placeholder="Имя">
+    <label class="filelabel" for="pFile"><i class="fas fa-camera"></i> Сменить аватарку</label>
+    <input type="file" id="pFile" accept="image/*">
+    <button onclick="saveProfile()">Сохранить</button>
+    <button class="cancel" onclick="closeM('profileModal')">Отмена</button>
+  </div>
+</div>
+
+<div class="modal" id="roomModal">
+  <div class="card">
+    <h3>Комната</h3>
+    <input id="rName" placeholder="Название (Семья, Дача...)">
+    <input id="rCode" placeholder="Код-приглашение (например, FAMILY)">
+    <button onclick="createRoom()">Создать</button>
+    <button onclick="joinRoom()" style="background:#475569;margin-top:4px">Войти по коду</button>
+    <button class="cancel" onclick="closeM('roomModal')">Отмена</button>
+  </div>
+</div>
+
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+const API = '';
+let token = localStorage.getItem('tok');
+let me = null, socket = null;
+let rooms = [], currentRoom = null;
+
+let isRegister = false;
+function toggleAuth(){
+  isRegister = !isRegister;
+  authTitle.textContent = isRegister ? 'Регистрация' : 'Вход';
+  n.style.display = isRegister ? 'block' : 'none';
+  authBtn.textContent = isRegister ? 'Зарегистрироваться' : 'Войти';
+  authSwitch.textContent = isRegister ? 'Уже есть? Войти' : 'Нет аккаунта? Зарегистрироваться';
+}
+
+async function submitAuth(){
+  const username = u.value.trim(), name = n.value.trim(), password = p.value;
+  authErr.textContent = '';
+  if (!username || !password) { authErr.textContent = 'Заполните поля'; return; }
+  const url = isRegister ? '/api/register' : '/api/login';
+  const r = await fetch(API + url, {method:'POST',headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username,name,password})});
+  const d = await r.json();
+  if (!r.ok) { authErr.textContent = d.error; return; }
+  localStorage.setItem('tok', d.token); token = d.token;
+  init();
+}
+
+async function init(){
+  if (!token) { authScreen.style.display='block'; return; }
+  const r = await fetch(API + '/api/me', {headers:{Authorization:'Bearer '+token}});
+  if (!r.ok) { localStorage.removeItem('tok'); token=null; return; }
+  me = await r.json();
+  authScreen.style.display='none';
+  appScreen.style.display='flex';
+  renderMe();
+  await loadRooms();
+  connectSocket();
+}
+
+function renderMe(){
+  meName.textContent = me.name;
+  meUser.textContent = '@' + me.username;
+  meAva.innerHTML = me.avatar ? `<img src="${API}${me.avatar}">` : me.name[0].toUpperCase();
+}
+
+async function loadRooms(){
+  const r = await fetch(API + '/api/rooms', {headers:{Authorization:'Bearer '+token}});
+  rooms = await r.json();
+  renderRooms();
+  if (rooms.length && !currentRoom) openRoom(rooms[0]);
+}
+
+function renderRooms(){
+  roomsBar.innerHTML = '';
+  rooms.forEach(room => {
+    const b = document.createElement('button');
+    b.className = 'room' + (currentRoom?.id === room.id ? ' active' : '');
+    b.textContent = room.name;
+    b.onclick = () => openRoom(room);
+    roomsBar.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'room add';
+  add.innerHTML = '<i class="fas fa-plus"></i>';
+  add.onclick = () => openM('roomModal');
+  roomsBar.appendChild(add);
+}
+
+async function openRoom(room){
+  currentRoom = room;
+  renderRooms();
+  const r = await fetch(API + '/api/rooms/'+room.id+'/messages', {headers:{Authorization:'Bearer '+token}});
+  const msgs = await r.json();
+  chatBody.innerHTML = '';
+  msgs.forEach(m => addMsg(m));
+  chatBody.scrollTop = chatBody.scrollHeight;
+  socket.emit('join_room', room.id);
+}
+
+function addMsg(m){
+  const div = document.createElement('div');
+  div.className = 'msg ' + (m.from_id === me.id ? 'mine' : 'their');
+  const t = new Date(m.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+  div.innerHTML = `<div class="author">${m.author_name}</div>${escapeHtml(m.text)}<div class="time">${t}</div>`;
+  chatBody.appendChild(div);
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function send(){
+  const text = msgInput.value.trim();
+  if (!text || !currentRoom) return;
+  socket.emit('room_message', {roomId: currentRoom.id, text});
+  msgInput.value = '';
+}
+
+function connectSocket(){
+  socket = io(API || window.location.origin, {auth:{token}});
+  socket.on('connect', () => { if (currentRoom) socket.emit('join_room', currentRoom.id); });
+  socket.on('room_message', m => {
+    if (currentRoom && m.room_id === currentRoom.id) addMsg(m);
+  });
+}
+
+function openProfile(){ pName.value = me.name; openM('profileModal'); }
+async function saveProfile(){
+  const fd = new FormData();
+  fd.append('name', pName.value.trim());
+  const f = pFile.files[0];
+  if (f) fd.append('avatar', f);
+  const r = await fetch(API + '/api/profile', {method:'POST',headers:{Authorization:'Bearer '+token},body:fd});
+  if (r.ok) {
+    const r2 = await fetch(API+'/api/me',{headers:{Authorization:'Bearer '+token}});
+    me = await r2.json();
+    renderMe();
+    closeM('profileModal');
+  }
+}
+
+async function createRoom(){
+  const name = rName.value.trim(), code = rCode.value.trim();
+  if (!name || !code) return;
+  const r = await fetch(API+'/api/rooms/create',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    body:JSON.stringify({name,code})});
+  const d = await r.json();
+  if (!r.ok) { alert(d.error); return; }
+  closeM('roomModal');
+  await loadRooms();
+  openRoom(d);
+}
+
+async function joinRoom(){
+  const code = rCode.value.trim();
+  if (!code) return;
+  const r = await fetch(API+'/api/rooms/join',{method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+    body:JSON.stringify({code})});
+  const d = await r.json();
+  if (!r.ok) { alert(d.error); return; }
+  closeM('roomModal');
+  await loadRooms();
+  openRoom(d);
+}
+
+function openM(id){ document.getElementById(id).classList.add('open'); }
+function closeM(id){ document.getElementById(id).classList.remove('open'); }
+function logout(){ localStorage.removeItem('tok'); location.reload(); }
+
+init();
+</script>
+</body>
+  </html>
